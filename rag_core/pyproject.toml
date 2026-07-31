@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rag_core"
+version = "0.2.1"
+description = "Sync RAG core: settings, chunking, OpenRouter embeddings, Chroma store, source catalog, ask()."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "chromadb>=0.5.0,<2.0",
+    "openai>=1.40.0,<3.0",
+    "python-dotenv>=1.0.0,<2.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["rag_core*"]
+
+[tool.setuptools.package-data]
+"rag_core" = ["prompts/*.md"]
