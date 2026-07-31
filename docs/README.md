@@ -1,10 +1,12 @@
 # docs
 
-Shared documentation for packages in this monorepo.
+Shared documentation for packages in [vk-packages](https://github.com/VKunomas/vk-packages).
 
-Planned / future notes:
+## Index
 
-- UI/UX runbooks (e.g. pipeline progress from lesson apps)
-- Cross-package conventions for agents
+| Doc | Description |
+|-----|-------------|
+| [uiux-pipeline-progress.md](uiux-pipeline-progress.md) | Oceanic long-running pipeline progress UI (EN) |
+| [uiux-pipeline-progress-ru.md](uiux-pipeline-progress-ru.md) | Same runbook in Russian |
 
 Library-specific API docs stay in each package `README.md` / `README-ru.md`.
