@@ -1,13 +1,16 @@
 # rag_core
 
-Синхронные блоки RAG для локальных Python-приложений:
+Синхронный **фасад RAG** для локальных Python-приложений. Лабы по-прежнему делают `from rag_core import ask, recursive_split_text, get_vector_store`.
 
-- fail-fast настройки из `.env`
-- рекурсивный чанкинг текста
-- эмбеддинги OpenRouter для ChromaDB
-- абстракция vector store + backend Chroma
-- **каталог источников** (SQLite): папки + документы, флаги active, move/delete
-- **`ask()`**: ответ на вопрос по контекстным чанкам через OpenRouter
+Узкие библиотеки (без `.env` при импорте):
+
+| Пакет | Роль |
+|-------|------|
+| `text_chunking` | `recursive_split_text(text, chunk_size, overlap)` — размеры обязательны |
+| `openrouter_llm` | `chat` / `embed` с явными `api_key` + `model` |
+| `vector_store` | `BaseVectorStore` + Chroma; путь и эмбеддер инжектятся |
+| `source_catalog` | SQLite-дерево папок/источников; `db_path` обязателен |
+| **`rag_core`** | fail-fast `.env`, `ask()` + `system_ask.md`, обёртки с settings |
 
 **Не входит в пакет:** HTTP/FastAPI, UI, парсеры документов (используйте `doc_extractor`). Потоки — на стороне вызывающего кода.
 
@@ -15,21 +18,30 @@ English: [README.md](README.md)
 
 ## Установка
 
+С GitHub (соседей ставить той же командой, чтобы pip резолвил именованные зависимости):
+
 ```bash
-pip install "rag_core @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=rag_core"
-# или локально из checkout vk-packages / VC7:
-pip install -e ./rag_core
-# путь в монорепо VC7:
-pip install -e ./packages/rag_core
+pip install \
+  "text_chunking @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=text_chunking" \
+  "openrouter_llm @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=openrouter_llm" \
+  "vector_store @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=vector_store" \
+  "source_catalog @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=source_catalog" \
+  "rag_core @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=rag_core"
 ```
 
-Канонический дом: [VKunomas/vk-packages](https://github.com/VKunomas/vk-packages) (`rag_core/`).
+Editable из clone [vk-packages](https://github.com/VKunomas/vk-packages):
 
-Нужен файл `.env`, находимый из cwd процесса (`find_dotenv` из `python-dotenv`).
+```bash
+pip install -e ./text_chunking -e ./openrouter_llm -e ./vector_store -e ./source_catalog -e ./rag_core
+```
+
+Канонический дом: [VKunomas/vk-packages](https://github.com/VKunomas/vk-packages) (`rag_core/` и соседи).
+
+Нужен файл `.env`, находимый из cwd процесса (`find_dotenv`), **когда импортируете `rag_core`**. Соседние пакеты `.env` не читают.
 
 ## Требования (env)
 
-Все ключи обязательны (без молчаливых default):
+Все ключи обязательны для фасада (без молчаливых default):
 
 | Переменная | Назначение |
 |------------|------------|
@@ -38,8 +50,8 @@ pip install -e ./packages/rag_core
 | `OPENROUTER_API_KEY` | ключ OpenRouter |
 | `LLM_MODEL` | chat-модель для `ask()` |
 | `EMBEDDING_MODEL` | модель эмбеддингов |
-| `CHUNK_SIZE` | int, символы |
-| `CHUNK_OVERLAP` | int, символы |
+| `CHUNK_SIZE` | int, символы (в `text_chunking`) |
+| `CHUNK_OVERLAP` | int, символы (в `text_chunking`) |
 
 **Не коммитьте** `.env`, `catalog.sqlite` и каталоги данных Chroma.
 
@@ -48,14 +60,16 @@ pip install -e ./packages/rag_core
 | Символ | Роль |
 |--------|------|
 | `settings` | загруженный `Settings` |
-| `recursive_split_text(text)` | список чанков |
-| `get_vector_store()` | `BaseVectorStore` (Chroma) |
-| `SourceCatalog()` | дерево folder/source в SQLite |
+| `recursive_split_text(text)` | список чанков; размеры из `.env`, если не переданы |
+| `get_vector_store()` | `BaseVectorStore` (Chroma) из settings |
+| `SourceCatalog()` | дерево folder/source; SQLite рядом с `VECTOR_DB_PATH`, если путь не задан |
 | `ask(query, context_chunks)` | ответ LLM по контексту (system prompt: `prompts/system_ask.md`) |
 | `SearchHit` | результат поиска |
-| `UniversalEmbeddingFunction` | адаптер эмбеддингов для Chroma |
+| `UniversalEmbeddingFunction` | адаптер эмбеддингов (settings + `openrouter_llm.embed`) |
 
 Стабильные экспорты — в `rag_core.__all__`. Приватные модули (`catalog/_db.py` и т.п.) не использовать извне.
+
+Прямой вызов соседей: у `text_chunking.recursive_split_text` **обязательны** `chunk_size` и `overlap` (TypeError без них). У `vector_store.get_vector_store` обязательны путь, эмбеддер и тип.
 
 ## System prompt (`ask`)
 
@@ -73,8 +87,8 @@ pip install -e ./packages/rag_core
 
 Два хранилища рядом с `VECTOR_DB_PATH`:
 
-1. **SQLite** `catalog.sqlite` — иерархия и история загрузок  
-2. **Chroma** collection `documents` — векторы; в metadata чанка обязателен `source_id`
+1. **SQLite** `catalog.sqlite` — иерархия и история загрузок (`source_catalog`)
+2. **Chroma** collection `documents` — векторы (`vector_store`); в metadata чанка обязателен `source_id`
 
 ### Таблицы
 
@@ -86,7 +100,7 @@ pip install -e ./packages/rag_core
 
 ### Metadata чанка (минимум)
 
-- `source_id` — `nodes.id` источника  
+- `source_id` — `nodes.id` источника
 - `file_hash`, `filename`, `chunk_index`
 
 ## Канонические сценарии
@@ -151,29 +165,36 @@ answer = ask("Что такое ККТ?", [h.text for h in hits])
 
 - Импортировать пакет только когда в cwd есть валидный `.env`.
 - Только публичный API (`rag_core.__all__`). Не править Chroma/SQLite вручную.
+- Приложения оставляют `import rag_core`; не переписывать lesson 7 на соседние пакеты, пока нет второго consumer’а на подмножество.
 - Порядок ingest: extract → split → `get_source_by_hash` → `register_source` → `add_chunks` с `source_id` → при delete синхронизировать каталог и векторы.
 - Ключ идемпотентности: `file_hash` (рекомендуется SHA-256 файла).
 - `ask()` **не** ищет сам — только отвечает по переданным чанкам.
 - System prompt править в `src/rag_core/prompts/system_ask.md` (попадает в пакет); не дублировать текст в приложении.
 - В async — `asyncio.to_thread` для sync-вызовов.
 - Ожидаемые ошибки: `ValueError` (env, пустое имя папки, delete непустой папки без `recursive`, неизвестные id); ошибки OpenRouter/OpenAI из embeddings/`ask`.
+- Вызов `text_chunking.recursive_split_text` без размеров → `TypeError`.
 - Не коммитить `.env`, `*.sqlite`, каталоги vector DB.
 - Источники правды: этот файл, `README.md`, `pyproject.toml`.
 
 ## Структура
 
 ```
-rag_core/                 # корень установки / репо
-  pyproject.toml
-  README.md
-  README-ru.md
-  src/rag_core/
-    ask.py
-    config.py
-    splitting.py
-    embeddings.py
-    prompts/
-      system_ask.md
-    catalog/
-    vector_store/
+vk-packages/
+  text_chunking/
+  openrouter_llm/
+  vector_store/
+  source_catalog/
+  rag_core/                 # фасад
+    pyproject.toml
+    README.md
+    README-ru.md
+    src/rag_core/
+      ask.py
+      config.py
+      splitting.py          # обёртка → text_chunking
+      embeddings.py
+      prompts/
+        system_ask.md
+      catalog/
+      vector_store/
 ```

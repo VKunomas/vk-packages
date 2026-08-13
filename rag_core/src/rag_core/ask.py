@@ -1,4 +1,4 @@
-"""OpenRouter chat completion for RAG answers."""
+"""OpenRouter chat completion for RAG answers (prompt lives in this package)."""
 
 from __future__ import annotations
 
@@ -6,13 +6,12 @@ import logging
 from functools import lru_cache
 from importlib import resources
 
-from openai import OpenAI
+from openrouter_llm import DEFAULT_CHAT_TEMPERATURE, chat
 
 from .config import settings
 
 logger = logging.getLogger(__name__)
 
-_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 _PROMPT_RESOURCE = "system_ask.md"
 
 
@@ -32,10 +31,6 @@ def load_system_prompt() -> str:
 
 def ask(query: str, context_chunks: list[str]) -> str:
     """Generate an answer grounded in context_chunks via OpenRouter."""
-    client = OpenAI(
-        api_key=settings.OPENROUTER_API_KEY,
-        base_url=_OPENROUTER_BASE_URL,
-    )
     system_prompt = load_system_prompt()
     context_block = _format_context(context_chunks)
     user_content = (
@@ -48,15 +43,15 @@ def ask(query: str, context_chunks: list[str]) -> str:
         len(query),
         len(context_chunks),
     )
-    response = client.chat.completions.create(
-        model=settings.LLM_MODEL,
-        messages=[
+    answer = chat(
+        [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
         ],
-        temperature=0.2,
+        api_key=settings.OPENROUTER_API_KEY,
+        model=settings.LLM_MODEL,
+        temperature=DEFAULT_CHAT_TEMPERATURE,
     )
-    answer = (response.choices[0].message.content or "").strip()
     logger.info("ask done: answer_chars=%s", len(answer))
     return answer
 

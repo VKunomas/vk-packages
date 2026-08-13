@@ -1,4 +1,4 @@
-"""Sync RAG core: settings, splitting, embeddings, vector store, catalog, ask."""
+"""RAG facade: settings, splitting, embeddings, vector store, catalog, ask."""
 
 from .ask import ask
 from .catalog import CatalogNode, SourceCatalog, SourceRecord, TreeNode

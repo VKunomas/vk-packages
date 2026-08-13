@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vector_store"
+version = "0.1.0"
+description = "Vector store contract plus Chroma backend. Embedding function is injected; no .env."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "chromadb>=0.5.0,<2.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["vector_store*"]

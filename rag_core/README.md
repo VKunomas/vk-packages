@@ -1,13 +1,16 @@
 # rag_core
 
-Synchronous RAG building blocks for local Python apps:
+Synchronous **RAG facade** for local Python apps. Lesson apps keep `from rag_core import ask, recursive_split_text, get_vector_store`.
 
-- fail-fast settings from `.env`
-- recursive text chunking
-- OpenRouter embeddings for ChromaDB
-- vector store abstraction + Chroma backend
-- **source catalog** (SQLite): folders + documents, active flags, move/delete
-- **`ask()`**: answer a question from context chunks via OpenRouter
+Narrow libraries (no `.env` at import):
+
+| Package | Role |
+|---------|------|
+| `text_chunking` | `recursive_split_text(text, chunk_size, overlap)` — sizes required |
+| `openrouter_llm` | `chat` / `embed` with explicit `api_key` + `model` |
+| `vector_store` | `BaseVectorStore` + Chroma; path and embedder injected |
+| `source_catalog` | SQLite folder/source tree; `db_path` required |
+| **`rag_core`** | fail-fast `.env`, `ask()` + `system_ask.md`, settings-aware wrappers |
 
 **Non-goals:** no HTTP/FastAPI, no UI, no document parsers (use `doc_extractor`). Callers own threading.
 
@@ -15,21 +18,30 @@ Russian docs: [README-ru.md](README-ru.md)
 
 ## Install
 
+From GitHub (siblings in the same command so pip can resolve named deps):
+
 ```bash
-pip install "rag_core @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=rag_core"
-# or locally from a vk-packages / VC7 checkout:
-pip install -e ./rag_core
-# VC7 monorepo path:
-pip install -e ./packages/rag_core
+pip install \
+  "text_chunking @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=text_chunking" \
+  "openrouter_llm @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=openrouter_llm" \
+  "vector_store @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=vector_store" \
+  "source_catalog @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=source_catalog" \
+  "rag_core @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=rag_core"
 ```
 
-Canonical home: [VKunomas/vk-packages](https://github.com/VKunomas/vk-packages) (`rag_core/`).
+Editable from a [vk-packages](https://github.com/VKunomas/vk-packages) clone:
 
-Requires a project `.env` discoverable from the process cwd (`python-dotenv` `find_dotenv`).
+```bash
+pip install -e ./text_chunking -e ./openrouter_llm -e ./vector_store -e ./source_catalog -e ./rag_core
+```
+
+Canonical home: [VKunomas/vk-packages](https://github.com/VKunomas/vk-packages) (`rag_core/` and siblings).
+
+Requires a project `.env` discoverable from the process cwd (`python-dotenv` `find_dotenv`) **when you import `rag_core`**. The sibling packages do not load `.env`.
 
 ## Requirements (env)
 
-Every key is mandatory (no silent defaults):
+Every key is mandatory for the facade (no silent defaults):
 
 | Variable | Purpose |
 |----------|---------|
@@ -38,8 +50,8 @@ Every key is mandatory (no silent defaults):
 | `OPENROUTER_API_KEY` | OpenRouter API key |
 | `LLM_MODEL` | chat model id for `ask()` |
 | `EMBEDDING_MODEL` | embedding model id |
-| `CHUNK_SIZE` | int, characters |
-| `CHUNK_OVERLAP` | int, characters |
+| `CHUNK_SIZE` | int, characters (passed into `text_chunking`) |
+| `CHUNK_OVERLAP` | int, characters (passed into `text_chunking`) |
 
 Do **not** commit `.env`, `catalog.sqlite`, or Chroma data directories.
 
@@ -48,14 +60,16 @@ Do **not** commit `.env`, `catalog.sqlite`, or Chroma data directories.
 | Symbol | Role |
 |--------|------|
 | `settings` | loaded `Settings` instance |
-| `recursive_split_text(text)` | chunk list |
-| `get_vector_store()` | `BaseVectorStore` (Chroma) |
-| `SourceCatalog()` | folder/source tree in SQLite |
+| `recursive_split_text(text)` | chunk list; sizes from `.env` unless you pass them |
+| `get_vector_store()` | `BaseVectorStore` (Chroma) using settings path + embedder |
+| `SourceCatalog()` | folder/source tree; SQLite next to `VECTOR_DB_PATH` if path omitted |
 | `ask(query, context_chunks)` | grounded LLM answer (system prompt: `prompts/system_ask.md`) |
 | `SearchHit` | search result dataclass |
-| `UniversalEmbeddingFunction` | Chroma embedding adapter |
+| `UniversalEmbeddingFunction` | Chroma embedding adapter (settings + `openrouter_llm.embed`) |
 
 Stable exports are listed in `rag_core.__all__`. Prefer those over private modules (`catalog/_db.py`, etc.).
+
+Direct use of siblings: `text_chunking.recursive_split_text` **requires** `chunk_size` and `overlap` (TypeError if omitted). `vector_store.get_vector_store` requires persist path, embedding function, and type.
 
 ## System prompt (`ask`)
 
@@ -73,8 +87,8 @@ Canonical system prompt for grounded answers lives in packaged markdown:
 
 Two stores next to `VECTOR_DB_PATH`:
 
-1. **SQLite** `catalog.sqlite` — hierarchy and ingest history  
-2. **Chroma** collection `documents` — embeddings; chunk metadata must include `source_id`
+1. **SQLite** `catalog.sqlite` — hierarchy and ingest history (`source_catalog`)
+2. **Chroma** collection `documents` — embeddings (`vector_store`); chunk metadata must include `source_id`
 
 ### Tables
 
@@ -86,7 +100,7 @@ Root folder name: `Library` (auto-created).
 
 ### Chunk metadata (minimum)
 
-- `source_id` — `nodes.id` of the source  
+- `source_id` — `nodes.id` of the source
 - `file_hash`, `filename`, `chunk_index`
 
 ## Canonical workflows
@@ -98,12 +112,7 @@ Root folder name: `Library` (auto-created).
 3. `folder = catalog.ensure_folder(catalog.root_id(), "Contracts")` (idempotent by name).
 4. Extract text (external), `chunks = recursive_split_text(text)`.
 5. If `catalog.get_source_by_hash(file_hash)` exists → skip re-embed (idempotent).
-6. Build per-chunk metadatas with a provisional or final `source_id`. Recommended order:
-   - register source first with `chunks_added=len(chunks)` to get `source_id`, **or**
-   - register after upsert using the same `source_id` you put in metadata (generate uuid yourself only if you extend the API; default API returns id from `register_source`).
-7. Practical pattern with current API:
-   - `existing = catalog.get_source_by_hash(hash)` → if set, reuse `existing.node_id` and skip upsert when desired.
-   - Else upsert chunks with metadata `source_id` set **after** `register_source` — register first, then upsert:
+6. Practical pattern with current API: register first, then upsert:
 
 ```python
 from rag_core import SourceCatalog, get_vector_store, recursive_split_text
@@ -157,29 +166,36 @@ answer = ask("What is KKT?", [h.text for h in hits])
 
 - Load settings via package import only after cwd has a valid `.env`.
 - Use public API only (`rag_core.__all__`). Do not edit Chroma/SQLite by hand.
+- Apps should keep `import rag_core`; do not rewrite lesson 7 to sibling packages unless the app is a second consumer that wants a subset.
 - Ingest order: extract → split → `get_source_by_hash` → `register_source` → `add_chunks` with `source_id` metadata → keep catalog and vectors in sync on delete.
 - Idempotency key: `file_hash` (SHA-256 of file bytes recommended).
 - `ask()` uses **only** provided context chunks; it does not search by itself.
 - Edit the system prompt in `src/rag_core/prompts/system_ask.md` (packaged with the wheel); do not hardcode a second copy in the app.
 - Offload sync calls with `asyncio.to_thread` in async apps.
 - Errors to expect: `ValueError` missing env / empty folder name / delete non-empty folder without `recursive` / unknown ids; OpenAI/OpenRouter errors bubble from embeddings/`ask`.
+- Calling `text_chunking.recursive_split_text` without sizes raises `TypeError`.
 - Never commit `.env`, `*.sqlite`, or vector DB directories.
 - Truth sources: this README, `README-ru.md`, `pyproject.toml`.
 
 ## Layout
 
 ```
-rag_core/                 # install / repo root
-  pyproject.toml
-  README.md
-  README-ru.md
-  src/rag_core/
-    ask.py
-    config.py
-    splitting.py
-    embeddings.py
-    prompts/
-      system_ask.md
-    catalog/
-    vector_store/
+vk-packages/
+  text_chunking/
+  openrouter_llm/
+  vector_store/
+  source_catalog/
+  rag_core/                 # facade
+    pyproject.toml
+    README.md
+    README-ru.md
+    src/rag_core/
+      ask.py
+      config.py
+      splitting.py          # wrapper → text_chunking
+      embeddings.py         # UniversalEmbeddingFunction
+      prompts/
+        system_ask.md
+      catalog/              # settings-aware SourceCatalog
+      vector_store/         # no-arg get_vector_store()
 ```
