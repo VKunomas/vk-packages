@@ -10,3 +10,4 @@ venv/
 *.sqlite
 chroma_db/
 .DS_Store
+.pytest_cache/

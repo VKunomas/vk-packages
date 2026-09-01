@@ -2,7 +2,7 @@
 
 Vector store contract (`BaseVectorStore`) plus a Chroma backend. Persist path and embedding function are **injected**. This package does not read `.env`.
 
-**Non-goals:** no OpenRouter client, no MMR/rerank, no source catalog, no chunking.
+**Non-goals:** no LLM HTTP client, no MMR/rerank, no source catalog, no chunking.
 
 Russian docs: [README-ru.md](README-ru.md)
 
@@ -31,7 +31,7 @@ Search is the current ranked query only. Filter with `source_ids` on chunk metad
 ## For agents
 
 - Do not load dotenv here. The app or `rag_core` facade supplies path + embedder + type.
-- Do not import `openrouter_llm` from this package; inject embeddings.
+- Do not import `llm_services` from this package; inject embeddings.
 - Collection name is `documents`. Chunk metadata for filtered search must include `source_id`.
 - Sync; offload with `asyncio.to_thread` in async apps.
 - Truth sources: this README, `README-ru.md`, `pyproject.toml`.

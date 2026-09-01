@@ -1,13 +1,13 @@
 # rag_core
 
-Синхронный **фасад RAG** для локальных Python-приложений. Лабы по-прежнему делают `from rag_core import ask, recursive_split_text, get_vector_store`.
+Синхронный **фасад RAG** для локальных Python-приложений. Импорт: `from rag_core import ask, recursive_split_text, get_vector_store`.
 
 Узкие библиотеки (без `.env` при импорте):
 
 | Пакет | Роль |
 |-------|------|
 | `text_chunking` | `recursive_split_text(text, chunk_size, overlap)` — размеры обязательны |
-| `openrouter_llm` | `chat` / `embed` с явными `api_key` + `model` |
+| `llm_services` | `chat` / `embed` с явными `api_key` + `model` + `base_url` |
 | `vector_store` | `BaseVectorStore` + Chroma; путь и эмбеддер инжектятся |
 | `source_catalog` | SQLite-дерево папок/источников; `db_path` обязателен |
 | **`rag_core`** | fail-fast `.env`, `ask()` + `system_ask.md`, обёртки с settings |
@@ -23,7 +23,7 @@ English: [README.md](README.md)
 ```bash
 pip install \
   "text_chunking @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=text_chunking" \
-  "openrouter_llm @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=openrouter_llm" \
+  "llm_services @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=llm_services" \
   "vector_store @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=vector_store" \
   "source_catalog @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=source_catalog" \
   "rag_core @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=rag_core"
@@ -32,7 +32,7 @@ pip install \
 Editable из clone [vk-packages](https://github.com/VKunomas/vk-packages):
 
 ```bash
-pip install -e ./text_chunking -e ./openrouter_llm -e ./vector_store -e ./source_catalog -e ./rag_core
+pip install -e ./text_chunking -e ./llm_services -e ./vector_store -e ./source_catalog -e ./rag_core
 ```
 
 Канонический дом: [VKunomas/vk-packages](https://github.com/VKunomas/vk-packages) (`rag_core/` и соседи).
@@ -47,8 +47,9 @@ pip install -e ./text_chunking -e ./openrouter_llm -e ./vector_store -e ./source
 |------------|------------|
 | `VECTOR_DB_TYPE` | сейчас `chroma` |
 | `VECTOR_DB_PATH` | путь для Chroma и `catalog.sqlite` |
-| `OPENROUTER_API_KEY` | ключ OpenRouter |
+| `LLM_API_KEY` | ключ API шлюза chat-completions |
 | `LLM_MODEL` | chat-модель для `ask()` |
+| `LLM_BASE_URL` | base URL шлюза (OpenRouter, Ollama, vLLM, …) |
 | `EMBEDDING_MODEL` | модель эмбеддингов |
 | `CHUNK_SIZE` | int, символы (в `text_chunking`) |
 | `CHUNK_OVERLAP` | int, символы (в `text_chunking`) |
@@ -65,7 +66,7 @@ pip install -e ./text_chunking -e ./openrouter_llm -e ./vector_store -e ./source
 | `SourceCatalog()` | дерево folder/source; SQLite рядом с `VECTOR_DB_PATH`, если путь не задан |
 | `ask(query, context_chunks)` | ответ LLM по контексту (system prompt: `prompts/system_ask.md`) |
 | `SearchHit` | результат поиска |
-| `UniversalEmbeddingFunction` | адаптер эмбеддингов (settings + `openrouter_llm.embed`) |
+| `UniversalEmbeddingFunction` | адаптер эмбеддингов (settings + `llm_services.embed`) |
 
 Стабильные экспорты — в `rag_core.__all__`. Приватные модули (`catalog/_db.py` и т.п.) не использовать извне.
 
@@ -165,13 +166,13 @@ answer = ask("Что такое ККТ?", [h.text for h in hits])
 
 - Импортировать пакет только когда в cwd есть валидный `.env`.
 - Только публичный API (`rag_core.__all__`). Не править Chroma/SQLite вручную.
-- Приложения оставляют `import rag_core`; не переписывать lesson 7 на соседние пакеты, пока нет второго consumer’а на подмножество.
+- Приложения оставляют `import rag_core`. Второй consumer, которому нужен только чат или только сплит, может импортировать соседние пакеты.
 - Порядок ingest: extract → split → `get_source_by_hash` → `register_source` → `add_chunks` с `source_id` → при delete синхронизировать каталог и векторы.
 - Ключ идемпотентности: `file_hash` (рекомендуется SHA-256 файла).
 - `ask()` **не** ищет сам — только отвечает по переданным чанкам.
 - System prompt править в `src/rag_core/prompts/system_ask.md` (попадает в пакет); не дублировать текст в приложении.
 - В async — `asyncio.to_thread` для sync-вызовов.
-- Ожидаемые ошибки: `ValueError` (env, пустое имя папки, delete непустой папки без `recursive`, неизвестные id); ошибки OpenRouter/OpenAI из embeddings/`ask`.
+- Ожидаемые ошибки: `ValueError` (env, пустое имя папки, delete непустой папки без `recursive`, неизвестные id); ошибки шлюза LLM из embeddings/`ask`.
 - Вызов `text_chunking.recursive_split_text` без размеров → `TypeError`.
 - Не коммитить `.env`, `*.sqlite`, каталоги vector DB.
 - Источники правды: этот файл, `README.md`, `pyproject.toml`.
@@ -181,7 +182,7 @@ answer = ask("Что такое ККТ?", [h.text for h in hits])
 ```
 vk-packages/
   text_chunking/
-  openrouter_llm/
+  llm_services/
   vector_store/
   source_catalog/
   rag_core/                 # фасад

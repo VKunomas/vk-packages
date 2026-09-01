@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "transcript_tone"
+version = "0.1.0"
+description = "Structured tone analysis of a transcript via chat-completions."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "llm_services",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["transcript_tone*"]
+
+[tool.setuptools.package-data]
+"transcript_tone" = ["prompts/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

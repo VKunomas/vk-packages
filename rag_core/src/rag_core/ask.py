@@ -1,4 +1,4 @@
-"""OpenRouter chat completion for RAG answers (prompt lives in this package)."""
+"""Chat-completions answer for RAG (prompt lives in this package)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import logging
 from functools import lru_cache
 from importlib import resources
 
-from openrouter_llm import DEFAULT_CHAT_TEMPERATURE, chat
+from llm_services import DEFAULT_CHAT_TEMPERATURE, chat
 
 from .config import settings
 
@@ -30,7 +30,7 @@ def load_system_prompt() -> str:
 
 
 def ask(query: str, context_chunks: list[str]) -> str:
-    """Generate an answer grounded in context_chunks via OpenRouter."""
+    """Generate an answer grounded in context_chunks via llm_services.chat."""
     system_prompt = load_system_prompt()
     context_block = _format_context(context_chunks)
     user_content = (
@@ -48,8 +48,9 @@ def ask(query: str, context_chunks: list[str]) -> str:
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
         ],
-        api_key=settings.OPENROUTER_API_KEY,
+        api_key=settings.LLM_API_KEY,
         model=settings.LLM_MODEL,
+        base_url=settings.LLM_BASE_URL,
         temperature=DEFAULT_CHAT_TEMPERATURE,
     )
     logger.info("ask done: answer_chars=%s", len(answer))

@@ -1,13 +1,13 @@
 # rag_core
 
-Synchronous **RAG facade** for local Python apps. Lesson apps keep `from rag_core import ask, recursive_split_text, get_vector_store`.
+Synchronous **RAG facade** for local Python apps. Keep `from rag_core import ask, recursive_split_text, get_vector_store`.
 
 Narrow libraries (no `.env` at import):
 
 | Package | Role |
 |---------|------|
 | `text_chunking` | `recursive_split_text(text, chunk_size, overlap)` — sizes required |
-| `openrouter_llm` | `chat` / `embed` with explicit `api_key` + `model` |
+| `llm_services` | `chat` / `embed` with explicit `api_key` + `model` + `base_url` |
 | `vector_store` | `BaseVectorStore` + Chroma; path and embedder injected |
 | `source_catalog` | SQLite folder/source tree; `db_path` required |
 | **`rag_core`** | fail-fast `.env`, `ask()` + `system_ask.md`, settings-aware wrappers |
@@ -23,7 +23,7 @@ From GitHub (siblings in the same command so pip can resolve named deps):
 ```bash
 pip install \
   "text_chunking @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=text_chunking" \
-  "openrouter_llm @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=openrouter_llm" \
+  "llm_services @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=llm_services" \
   "vector_store @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=vector_store" \
   "source_catalog @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=source_catalog" \
   "rag_core @ git+https://github.com/VKunomas/vk-packages.git#subdirectory=rag_core"
@@ -32,7 +32,7 @@ pip install \
 Editable from a [vk-packages](https://github.com/VKunomas/vk-packages) clone:
 
 ```bash
-pip install -e ./text_chunking -e ./openrouter_llm -e ./vector_store -e ./source_catalog -e ./rag_core
+pip install -e ./text_chunking -e ./llm_services -e ./vector_store -e ./source_catalog -e ./rag_core
 ```
 
 Canonical home: [VKunomas/vk-packages](https://github.com/VKunomas/vk-packages) (`rag_core/` and siblings).
@@ -47,8 +47,9 @@ Every key is mandatory for the facade (no silent defaults):
 |----------|---------|
 | `VECTOR_DB_TYPE` | currently `chroma` |
 | `VECTOR_DB_PATH` | relative or absolute path for Chroma + `catalog.sqlite` |
-| `OPENROUTER_API_KEY` | OpenRouter API key |
+| `LLM_API_KEY` | API key for the chat-completions gateway |
 | `LLM_MODEL` | chat model id for `ask()` |
+| `LLM_BASE_URL` | gateway base URL (OpenRouter, Ollama, vLLM, …) |
 | `EMBEDDING_MODEL` | embedding model id |
 | `CHUNK_SIZE` | int, characters (passed into `text_chunking`) |
 | `CHUNK_OVERLAP` | int, characters (passed into `text_chunking`) |
@@ -65,7 +66,7 @@ Do **not** commit `.env`, `catalog.sqlite`, or Chroma data directories.
 | `SourceCatalog()` | folder/source tree; SQLite next to `VECTOR_DB_PATH` if path omitted |
 | `ask(query, context_chunks)` | grounded LLM answer (system prompt: `prompts/system_ask.md`) |
 | `SearchHit` | search result dataclass |
-| `UniversalEmbeddingFunction` | Chroma embedding adapter (settings + `openrouter_llm.embed`) |
+| `UniversalEmbeddingFunction` | Chroma embedding adapter (settings + `llm_services.embed`) |
 
 Stable exports are listed in `rag_core.__all__`. Prefer those over private modules (`catalog/_db.py`, etc.).
 
@@ -166,13 +167,13 @@ answer = ask("What is KKT?", [h.text for h in hits])
 
 - Load settings via package import only after cwd has a valid `.env`.
 - Use public API only (`rag_core.__all__`). Do not edit Chroma/SQLite by hand.
-- Apps should keep `import rag_core`; do not rewrite lesson 7 to sibling packages unless the app is a second consumer that wants a subset.
+- Apps should keep `import rag_core`. A second consumer that needs only chat or only split may import sibling packages.
 - Ingest order: extract → split → `get_source_by_hash` → `register_source` → `add_chunks` with `source_id` metadata → keep catalog and vectors in sync on delete.
 - Idempotency key: `file_hash` (SHA-256 of file bytes recommended).
 - `ask()` uses **only** provided context chunks; it does not search by itself.
 - Edit the system prompt in `src/rag_core/prompts/system_ask.md` (packaged with the wheel); do not hardcode a second copy in the app.
 - Offload sync calls with `asyncio.to_thread` in async apps.
-- Errors to expect: `ValueError` missing env / empty folder name / delete non-empty folder without `recursive` / unknown ids; OpenAI/OpenRouter errors bubble from embeddings/`ask`.
+- Errors to expect: `ValueError` missing env / empty folder name / delete non-empty folder without `recursive` / unknown ids; LLM gateway errors bubble from embeddings/`ask`.
 - Calling `text_chunking.recursive_split_text` without sizes raises `TypeError`.
 - Never commit `.env`, `*.sqlite`, or vector DB directories.
 - Truth sources: this README, `README-ru.md`, `pyproject.toml`.
@@ -182,7 +183,7 @@ answer = ask("What is KKT?", [h.text for h in hits])
 ```
 vk-packages/
   text_chunking/
-  openrouter_llm/
+  llm_services/
   vector_store/
   source_catalog/
   rag_core/                 # facade

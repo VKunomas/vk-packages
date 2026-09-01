@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rag_core"
-version = "0.3.0"
-description = "RAG facade: fail-fast settings, ask(), re-exports of chunking, OpenRouter LLM, Chroma store, source catalog."
+version = "0.4.0"
+description = "RAG facade: fail-fast settings, ask(), re-exports of chunking, llm_services, Chroma store, source catalog."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "text_chunking",
-    "openrouter_llm",
+    "llm_services",
     "vector_store",
     "source_catalog",
     "chromadb>=0.5.0,<2.0",

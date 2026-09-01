@@ -33,8 +33,9 @@ def _require_int(name: str) -> int:
 class Settings:
     VECTOR_DB_TYPE: str
     VECTOR_DB_PATH: str
-    OPENROUTER_API_KEY: str
+    LLM_API_KEY: str
     LLM_MODEL: str
+    LLM_BASE_URL: str
     EMBEDDING_MODEL: str
     CHUNK_SIZE: int
     CHUNK_OVERLAP: int
@@ -62,8 +63,9 @@ def load_settings() -> Settings:
     return Settings(
         VECTOR_DB_TYPE=_require("VECTOR_DB_TYPE"),
         VECTOR_DB_PATH=_require("VECTOR_DB_PATH"),
-        OPENROUTER_API_KEY=_require("OPENROUTER_API_KEY"),
+        LLM_API_KEY=_require("LLM_API_KEY"),
         LLM_MODEL=_require("LLM_MODEL"),
+        LLM_BASE_URL=_require("LLM_BASE_URL"),
         EMBEDDING_MODEL=_require("EMBEDDING_MODEL"),
         CHUNK_SIZE=_require_int("CHUNK_SIZE"),
         CHUNK_OVERLAP=_require_int("CHUNK_OVERLAP"),
@@ -75,8 +77,9 @@ settings: Settings = load_settings()
 
 VECTOR_DB_TYPE: str = settings.VECTOR_DB_TYPE
 VECTOR_DB_PATH: str = settings.VECTOR_DB_PATH
-OPENROUTER_API_KEY: str = settings.OPENROUTER_API_KEY
+LLM_API_KEY: str = settings.LLM_API_KEY
 LLM_MODEL: str = settings.LLM_MODEL
+LLM_BASE_URL: str = settings.LLM_BASE_URL
 EMBEDDING_MODEL: str = settings.EMBEDDING_MODEL
 CHUNK_SIZE: int = settings.CHUNK_SIZE
 CHUNK_OVERLAP: int = settings.CHUNK_OVERLAP

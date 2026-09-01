@@ -31,7 +31,7 @@ pip install -e ./vector_store
 ## Для агентов
 
 - Не читать dotenv. Путь, эмбеддер и тип задаёт приложение или фасад `rag_core`.
-- Не импортировать `openrouter_llm` из этого пакета — эмбеддинги инжектятся.
+- Не импортировать `llm_services` из этого пакета — эмбеддинги инжектятся.
 - Collection: `documents`. Для фильтра в metadata чанка нужен `source_id`.
 - Sync; в async — `asyncio.to_thread`.
 - Источники правды: этот файл, `README.md`, `pyproject.toml`.

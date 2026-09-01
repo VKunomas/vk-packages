@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "media_stt"
+version = "0.1.0"
+description = "Local Faster-Whisper STT with optional pyannote diarization and GPU residency."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+stt = [
+    "faster-whisper>=1.1.0,<2.0",
+    "pyannote.audio>=3.3.2,<4.0",
+    "huggingface_hub>=0.26.0,<1.0",
+]
+test = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["media_stt*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    "gpu: loads Whisper or pyannote",
+]

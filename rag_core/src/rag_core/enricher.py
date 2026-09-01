@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 def enrich_with_questions(chunk: str) -> str:
     """
-    Placeholder for HyDE-style question generation via OpenRouter / LLM_MODEL.
+    Placeholder for HyDE-style question generation via LLM_MODEL.
 
     Currently returns the chunk unchanged.
     """
